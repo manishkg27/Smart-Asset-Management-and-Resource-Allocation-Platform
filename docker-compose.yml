@@ -1,0 +1,48 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: smart_assets_mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_DATABASE: smart_assets
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smart_assets_backend
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/smart_assets
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-please_change_me_to_a_random_64_char_string_xxxxxxxx}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-please_change_me_to_another_random_64_char_string_xxx}
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      CORS_ORIGIN: http://localhost:5173
+      COOKIE_SECURE: 'false'
+      LOG_LEVEL: info
+      BCRYPT_ROUNDS: '12'
+      DEFAULT_ADMIN_EMAIL: admin@iitr.ac.in
+      DEFAULT_ADMIN_PASSWORD: ChangeMe!2026
+      CLIENT_BASE_URL: http://localhost:5173
+    ports:
+      - '5000:5000'
+
+volumes:
+  mongo_data:
